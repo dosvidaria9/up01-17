@@ -1,6 +1,9 @@
 import javax.swing.*;
 import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.util.List;
+import javax.imageio.ImageIO;
 
 // Главное окно компьютерной версии программы «Начисление за стойку».
 class Form17 {
@@ -23,6 +26,10 @@ class Form17 {
         Calculation17.initLogger();
 
         JFrame frame = new JFrame("Начисление за стойку");
+        BufferedImage brandImage = loadBrandImage();
+        if (brandImage != null) {
+            frame.setIconImage(brandImage);
+        }
         JButton calculateButton = new JButton("Рассчитать");
 
         String userName = System.getProperty("user.name");
@@ -51,8 +58,13 @@ class Form17 {
         JScrollPane scrollPane = new JScrollPane(historyArea);
         scrollPane.setBorder(BorderFactory.createTitledBorder("История запросов"));
 
+        JPanel topPanel = new JPanel(new BorderLayout(6, 8));
+        topPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
+        topPanel.add(createBrandHeader(brandImage), BorderLayout.NORTH);
+        topPanel.add(panel, BorderLayout.CENTER);
+
         frame.setLayout(new BorderLayout(6, 6));
-        frame.add(panel, BorderLayout.NORTH);
+        frame.add(topPanel, BorderLayout.NORTH);
         frame.add(scrollPane, BorderLayout.CENTER);
 
         showHistory();
@@ -69,6 +81,35 @@ class Form17 {
         frame.setLocationRelativeTo(null);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setVisible(true);
+    }
+
+    private static BufferedImage loadBrandImage() {
+        try {
+            return ImageIO.read(Form17.class.getResource("/stoika_icon.png"));
+        } catch (IOException | IllegalArgumentException | NullPointerException ex) {
+            System.err.println("Не удалось загрузить иконку компании: " + ex.getMessage());
+            return null;
+        }
+    }
+
+    private static JPanel createBrandHeader(BufferedImage brandImage) {
+        JPanel header = new JPanel(new BorderLayout(12, 4));
+        if (brandImage != null) {
+            Image scaled = brandImage.getScaledInstance(76, 76, Image.SCALE_SMOOTH);
+            header.add(new JLabel(new ImageIcon(scaled)), BorderLayout.WEST);
+        }
+
+        JPanel labels = new JPanel(new GridLayout(0, 1, 2, 2));
+        JLabel companyName = new JLabel("Дата-центр «Стойка»");
+        companyName.setFont(companyName.getFont().deriveFont(Font.BOLD, 19f));
+        JLabel description = new JLabel("<html><body style='width: 310px'>"
+                + "Дата-центру нужно начисление за стойку: номер, сколько юнитов занято "
+                + "и на сколько месяцев.</body></html>");
+        description.setFont(description.getFont().deriveFont(12f));
+        labels.add(companyName);
+        labels.add(description);
+        header.add(labels, BorderLayout.CENTER);
+        return header;
     }
 
     private static void calculate() {

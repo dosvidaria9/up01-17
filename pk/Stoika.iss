@@ -1,5 +1,5 @@
 #define MyAppName "Начисление за стойку"
-#define MyAppVersion "0.2.2_dev"
+#define MyAppVersion "0.2.4_dev"
 #define MyAppPublisher "Дата-центр Стойка"
 
 [Setup]
@@ -15,13 +15,15 @@ OutputBaseFilename=Setup
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=stoika_icon.ico
 
 [Files]
 Source: "Stoika.jar"; DestDir: "{app}"; Flags: ignoreversion
+Source: "stoika_icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "javaw.exe"; Parameters: "-jar ""{app}\Stoika.jar"""; WorkingDir: "{app}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "javaw.exe"; Parameters: "-jar ""{app}\Stoika.jar"""; WorkingDir: "{app}"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "javaw.exe"; Parameters: "-jar ""{app}\Stoika.jar"""; WorkingDir: "{app}"; IconFilename: "{app}\stoika_icon.ico"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "javaw.exe"; Parameters: "-jar ""{app}\Stoika.jar"""; WorkingDir: "{app}"; IconFilename: "{app}\stoika_icon.ico"
 
 [Run]
 Filename: "javaw.exe"; Parameters: "-jar ""{app}\Stoika.jar"""; WorkingDir: "{app}"; Description: "Запустить программу"; Flags: postinstall nowait skipifsilent

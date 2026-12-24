@@ -9,10 +9,16 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+copy /Y stoika_icon.png build\stoika_icon.png >nul
+if errorlevel 1 (
+  echo Не удалось добавить иконку компании в приложение.
+  pause
+  exit /b 1
+)
 (
   echo Manifest-Version: 1.0
   echo Main-Class: Form17
-  echo Implementation-Version: v0.2.2_dev
+  echo Implementation-Version: v0.2.4_dev
   echo.
 ) > manifest.mf
 jar cfm Stoika.jar manifest.mf -C build .
