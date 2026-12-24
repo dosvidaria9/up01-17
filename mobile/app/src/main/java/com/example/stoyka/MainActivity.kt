@@ -1,6 +1,7 @@
 package com.example.stoyka
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
@@ -11,13 +12,15 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * Экран телефона для дата-центра «Стойка».
- * Экран повторяет операцию настольной версии и не использует базу данных.
+ * Телефонная версия программы начисления за стойку для дата-центра «Стойка».
+ * История и журнал сохраняются во внутренние файлы приложения. База данных не используется.
  */
 class MainActivity : Activity() {
 
@@ -28,11 +31,18 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var historyText: TextView
 
+    // В history.txt хранится по одной готовой строке истории на запись.
     private val history = mutableListOf<String>()
 
-    // Контрольные примеры из задания соответствуют тарифу 2500 за юнит в месяц.
-    // Перед сдачей сверьте ставку с формулой в исходном коде версии для ПК.
+    // Контрольные примеры задания: 4 × 3 × 2500 = 30000; 5 × 2 × 2500 = 25000.
+    // Перед сдачей сверьте ставку с формулой исходной компьютерной версии.
     private val pricePerUnitMonth = 2500L
+
+    private val historyFile: File
+        get() = File(filesDir, "history.txt")
+
+    private val journalFile: File
+        get() = File(filesDir, "journal.log")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,7 +64,7 @@ class MainActivity : Activity() {
         }, matchWidth())
 
         root.addView(TextView(this).apply {
-            text = "v0.2.0_dev"
+            text = "v0.2.1_dev"
             textSize = 13f
             setTextColor(Color.DKGRAY)
             setPadding(0, dp(4), 0, dp(14))
@@ -77,6 +87,11 @@ class MainActivity : Activity() {
         buttons.addView(clearButton, LinearLayout.LayoutParams(0, dp(52), 1f))
         root.addView(buttons, matchWidth().apply {
             topMargin = dp(6)
+            bottomMargin = dp(4)
+        })
+
+        val journalButton = Button(this).apply { text = "Открыть журнал" }
+        root.addView(journalButton, matchWidth().apply {
             bottomMargin = dp(12)
         })
 
@@ -103,10 +118,15 @@ class MainActivity : Activity() {
             setTextIsSelectable(true)
         }
         root.addView(historyText, matchWidth())
+
+        // При повторном запуске восстанавливаются старые записи вместе с их временем.
+        // Поля ввода создаются пустыми и отдельно не сохраняются.
+        history.addAll(loadHistory())
         renderHistory()
 
         calculateButton.setOnClickListener { calculate() }
         clearButton.setOnClickListener { clearHistory() }
+        journalButton.setOnClickListener { showJournal() }
     }
 
     private fun addField(parent: LinearLayout, label: String, hintText: String, type: Int): EditText {
@@ -132,21 +152,33 @@ class MainActivity : Activity() {
 
     private fun calculate() {
         val stock = stockInput.text.toString().trim()
-        val units = unitsInput.text.toString().trim().toIntOrNull()
-        val months = monthsInput.text.toString().trim().toIntOrNull()
+        val unitsRaw = unitsInput.text.toString().trim()
+        val monthsRaw = monthsInput.text.toString().trim()
+        val employeeRaw = employeeInput.text.toString().trim()
+        val units = unitsRaw.toIntOrNull()
+        val months = monthsRaw.toIntOrNull()
 
         // Сотрудник необязателен. Остальные три поля должны быть заполнены корректно.
         if (stock.isBlank() || units == null || units <= 0 || months == null || months <= 0) {
             statusText.text = "Ввод не принят"
             statusText.visibility = View.VISIBLE
+            appendJournal(
+                "ERROR",
+                "Ввод не принят; стойка='${oneLine(stock)}', юниты='${oneLine(unitsRaw)}', " +
+                    "месяцы='${oneLine(monthsRaw)}', сотрудник='${oneLine(employeeRaw)}'"
+            )
             return
         }
 
-        val employee = employeeInput.text.toString().trim().ifBlank { "—" }
+        val employee = employeeRaw.ifBlank { "—" }
         val amount = units.toLong() * months.toLong() * pricePerUnitMonth
         val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         val result = "$stock, $units, $months — Начисление за стойку: $amount"
-        history.add("$time, $employee, $result")
+        val historyRecord = "$time, $employee, $result"
+
+        history.add(historyRecord)
+        saveHistory()
+        appendJournal("INFO", "Принят запрос: $historyRecord")
 
         statusText.text = ""
         statusText.visibility = View.GONE
@@ -155,10 +187,74 @@ class MainActivity : Activity() {
 
     private fun clearHistory() {
         history.clear()
+        saveHistory() // Очищается только history.txt; journal.log не затрагивается.
         statusText.text = ""
         statusText.visibility = View.GONE
         renderHistory()
     }
+
+    private fun loadHistory(): List<String> {
+        return try {
+            if (historyFile.exists()) {
+                historyFile.readLines(Charsets.UTF_8).filter { it.isNotBlank() }
+            } else {
+                emptyList()
+            }
+        } catch (_: Exception) {
+            Toast.makeText(this, "Не удалось загрузить историю", Toast.LENGTH_LONG).show()
+            emptyList()
+        }
+    }
+
+    private fun saveHistory() {
+        try {
+            // Одна запись занимает одну строку, поэтому её время при загрузке не пересоздаётся.
+            historyFile.writeText(history.joinToString("\n"), Charsets.UTF_8)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Не удалось сохранить историю", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun appendJournal(level: String, message: String) {
+        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+        val line = "$timestamp [$level] $message\n"
+        try {
+            journalFile.appendText(line, Charsets.UTF_8)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Не удалось записать журнал", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showJournal() {
+        val journalContent = try {
+            if (journalFile.exists() && journalFile.length() > 0L) {
+                journalFile.readText(Charsets.UTF_8)
+            } else {
+                "Журнал пуст"
+            }
+        } catch (_: Exception) {
+            "Не удалось прочитать журнал"
+        }
+
+        val journalView = TextView(this).apply {
+            text = journalContent
+            textSize = 14f
+            setTextColor(Color.rgb(35, 35, 35))
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            setTextIsSelectable(true)
+        }
+        val journalScroll = ScrollView(this).apply {
+            addView(journalView)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Журнал событий (journal.log)")
+            .setView(journalScroll)
+            .setPositiveButton("Закрыть", null)
+            .show()
+    }
+
+    private fun oneLine(value: String): String = value.replace('\n', ' ').replace('\r', ' ')
 
     private fun renderHistory() {
         historyText.text = if (history.isEmpty()) {
