@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val CAMERA_PERMISSION_REQUEST = 1701
-        private const val APP_VERSION = "v0.2.4_dev"
+        private const val APP_VERSION = "v0.2.4_release"
         private const val BRAND_DESCRIPTION =
             "Дата-центру нужно начисление за стойку: номер, сколько юнитов занято и на сколько месяцев"
     }
