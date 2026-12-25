@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Дата-центр «Стойка»</string>
+    <string name="app_description">Дата-центру нужно начисление за стойку: номер, сколько юнитов занято и на сколько месяцев</string>
+    <string name="app_version">v0.2.4_dev</string>
+</resources>
